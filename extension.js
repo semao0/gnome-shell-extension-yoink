@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
+import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -12,6 +14,13 @@ import {ClipboardHistory} from './lib/history.js';
 import {HistoryIndicator} from './lib/indicator.js';
 import {PTYXIS_SCHEMA, PtyxisShortcuts} from './lib/ptyxisShortcuts.js';
 import {SelectionWatcher} from './lib/selectionWatcher.js';
+
+const MODIFIER_MASKS = {
+    shift: Clutter.ModifierType.SHIFT_MASK,
+    ctrl: Clutter.ModifierType.CONTROL_MASK,
+    alt: Clutter.ModifierType.MOD1_MASK,
+    super: Clutter.ModifierType.SUPER_MASK | Clutter.ModifierType.MOD4_MASK,
+};
 
 export default class YoinkExtension extends Extension {
     enable() {
@@ -28,7 +37,16 @@ export default class YoinkExtension extends Extension {
 
         this._watcher = new SelectionWatcher(this._settings,
             text => this._history.add(text));
-        this._watcher.enable();
+        this._watcher.enable({
+            selection: global.display.get_selection(),
+            selectionType: Meta.SelectionType,
+            clipboard: St.Clipboard.get_default(),
+            clipboardType: St.ClipboardType,
+            modifiersHeld(names) {
+                const [, , mods] = global.get_pointer();
+                return names.every(name => mods & (MODIFIER_MASKS[name] ?? 0));
+            },
+        });
 
         const ptyxisSchema = Gio.SettingsSchemaSource.get_default()
             .lookup(PTYXIS_SCHEMA, true);
